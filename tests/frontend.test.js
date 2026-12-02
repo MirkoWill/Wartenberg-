@@ -846,6 +846,45 @@ function makeQrVideo(text) {
       await ctx.close();
     }
 
+    console.log("--- Automatisch aktualisieren");
+    {
+      const ctx = await newContext(browser, { backend: fakeBackend({}), preset: "resident" });
+      const p = await newPage(ctx);
+      await p.clock.install();
+      await p.goto(`${base}?obj=lind6#notfall`); await p.waitForSelector("#emergencyRules details"); await p.waitForTimeout(300);
+      const news = () => ctx.requests.filter((r) => r.action === "news").length;
+      const setVis = (state) => p.evaluate((st) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => st });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+      const n0 = news();
+      await setVis("hidden"); await p.clock.fastForward(20000); await setVis("visible"); await p.waitForTimeout(300);
+      check("Kurz weg (20 s): kein erneutes Laden", news() === n0, [n0, news()]);
+      // Startseite: höchstens alle 5 Minuten neu (eigene Bremse in loadNews)
+      await setVis("hidden"); await p.clock.fastForward(6 * 60000); await setVis("visible"); await p.waitForTimeout(300);
+      check("Zurück nach längerer Pause: offene Seite lädt ihre Daten neu", news() === n0 + 1, [n0, news()]);
+      await p.clock.fastForward(6 * 60000); await p.waitForTimeout(300);
+      check("Offene Seite aktualisiert sich alle 5 Minuten", news() >= n0 + 2, [n0, news()]);
+      check("Keine Fehler (Automatisch aktualisieren)", p.errors.length === 0, p.errors);
+      await ctx.close();
+
+      // Hausmeister: nach über einer Minute Pause Plan und Aufträge neu holen – nicht aber mitten im Scan-Formular
+      const ctx2 = await newContext(browser, { backend: fakeBackend({}), preset: "resident" });
+      const p2 = await newPage(ctx2);
+      await p2.clock.install();
+      await p2.goto(`${base}?obj=lind6&hm=${STAFF}#hausmeister`); await p2.waitForSelector("#staffArea:not([hidden])"); await p2.waitForTimeout(300);
+      const logins = () => ctx2.requests.filter((r) => r.action === "hmLogin").length;
+      const vis2 = (st) => p2.evaluate((s) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }); document.dispatchEvent(new Event("visibilitychange")); }, st);
+      const l0 = logins();
+      await vis2("hidden"); await p2.clock.fastForward(70000); await vis2("visible"); await p2.waitForTimeout(300);
+      check("Hausmeister: nach über 1 Minute Pause neu angemeldet (aktueller Plan)", logins() === l0 + 1, [l0, logins()]);
+      await p2.click("#manualBtn");
+      await vis2("hidden"); await p2.clock.fastForward(70000); await vis2("visible"); await p2.waitForTimeout(300);
+      check("Offenes Scan-Formular: nichts wird neu geladen", logins() === l0 + 1 && !(await p2.isHidden("#scanForm")), [l0, logins()]);
+      check("Keine Fehler (Hausmeister aktualisieren)", p2.errors.length === 0, p2.errors);
+      await ctx2.close();
+    }
+
     console.log("--- Stromausfall-Anleitung");
     {
       for (const lang of ["de", "en"]) {

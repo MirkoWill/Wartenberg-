@@ -3406,6 +3406,51 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service Worker:", e));
     }
+    try { initAutoRefresh(); } catch (err) { console.error("Automatisch aktualisieren:", err); }
+  }
+
+  /**
+   * Immer aktuell, ohne „Aktualisieren“ zu tippen:
+   * • Kommt die App nach mindestens einer Minute zurück in den Vordergrund, lädt die offene Seite ihre Daten neu.
+   * • Solange eine Seite offen ist, alle 5 Minuten ebenso.
+   * • Neue App-Version: beim Zurückholen nach Updates suchen und die Seite von selbst neu laden –
+   *   aber nie, während gerade etwas eingegeben ist (dann beim nächsten Zurückholen).
+   */
+  function initAutoRefresh() {
+    const AWAY_MS = 60 * 1000, EVERY_MS = 5 * 60 * 1000;
+    let hiddenAt = 0, lastRefresh = Date.now(), reloadPending = false;
+    const dirty = () => $$("form").filter((f) => f.offsetParent !== null).some((f) => Array.from(f.elements).some((el) => {
+      if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+      if (el.type === "file") return !!(el.files && el.files.length);
+      return "defaultValue" in el && el.type !== "submit" && el.type !== "button" && el.value !== el.defaultValue;
+    }));
+    const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+    const busy = () => typing() || dirty() || !$("#scanForm").hidden;
+    const refreshView = () => {
+      lastRefresh = Date.now();
+      if (!hasConsent() || !viewEnterHooks[currentView]) return;
+      try { viewEnterHooks[currentView](); } catch (err) { console.warn("Aktualisieren:", err); }
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (reloadPending && !busy()) { location.reload(); return; }
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+      }
+      if (hiddenAt && Date.now() - hiddenAt >= AWAY_MS && !busy()) refreshView();
+    });
+    setInterval(() => {
+      if (document.visibilityState === "visible" && Date.now() - lastRefresh >= EVERY_MS && !busy()) refreshView();
+    }, 60 * 1000);
+    if ("serviceWorker" in navigator) {
+      // Beim allerersten Start übernimmt der Service Worker die Seite ohne Neuladen – nur echte Updates zählen.
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController) return;
+        reloadPending = true;
+        if (!busy()) location.reload();
+      });
+    }
   }
 
   // Für Tests in der Browser-Konsole.
