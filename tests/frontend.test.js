@@ -885,6 +885,22 @@ function makeQrVideo(text) {
       await ctx2.close();
     }
 
+    console.log("--- Foto: Kamera oder Galerie");
+    {
+      const ctx = await newContext(browser, { backend: fakeBackend({}), preset: "resident" });
+      const p = await newPage(ctx);
+      await p.goto(`${base}?obj=lind6#mangel`); await p.waitForSelector('[data-view="mangel"]:not([hidden])');
+      const cap = (sel) => p.$$eval(sel, (els) => els.map((e) => e.getAttribute("capture")));
+      const resident = await cap('[data-view="mangel"] input[type=file], [data-view="anliegen"] input[type=file], #defectOrt ~ * input[type=file], form input[name="foto"][data-preview="defectPhotoPreview"]');
+      check("Mangel/Anliegen: Foto auch aus der Galerie (keine Kamera-Pflicht), mit Hinweis", resident.length >= 3 && resident.every((c) => c === null)
+        && /aus der Galerie wählen/.test(await p.textContent('[data-view="mangel"]')), resident);
+      await p.goto(`${base}?obj=lind6#wasser`); await p.waitForSelector('[data-view="wasser"] input[type=file]');
+      check("Zählerfoto: auch aus der Galerie", (await cap('[data-view="wasser"] input[type=file]')).every((c) => c === null));
+      check("Hausmeister-Nachweis bleibt ein frisches Kamerafoto", (await p.getAttribute('#scanForm input[type=file]', "capture")) === "environment");
+      check("Keine Fehler (Foto)", p.errors.length === 0, p.errors);
+      await ctx.close();
+    }
+
     console.log("--- Stromausfall-Anleitung");
     {
       for (const lang of ["de", "en"]) {

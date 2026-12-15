@@ -1009,7 +1009,8 @@
           </label>
           <label class="field">
             <span class="field__label">Foto des Zählers *</span>
-            <input type="file" data-f="foto" accept="image/*" capture="environment" required>
+            <span class="field__hint">${esc(t_("Foto aufnehmen oder aus der Galerie wählen."))}</span>
+            <input type="file" data-f="foto" accept="image/*" required>
             <img class="photo-preview" alt="Vorschau" hidden>
           </label>
         </fieldset>`);
