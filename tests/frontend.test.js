@@ -885,6 +885,19 @@ function makeQrVideo(text) {
       await ctx2.close();
     }
 
+    console.log("--- Hausordnung ohne PIN");
+    {
+      const ctx = await newContext(browser, { backend: fakeBackend({}) }); // ohne Zustimmung, ohne PIN
+      const p = await newPage(ctx);
+      await p.goto(`${base}#hausordnung`); await p.waitForTimeout(300);
+      check("Hausordnung ohne Zustimmung und PIN lesbar (QR-Code auf dem Aushang)", await p.isVisible('[data-view="hausordnung"]') && !(await p.isVisible("#consent"))
+        && /Hausordnung/.test(await p.textContent('[data-view="hausordnung"]')));
+      await p.goto(`${base}#notfall`); await p.waitForTimeout(300);
+      check("Übrige App weiterhin nur mit Zustimmung", await p.isVisible("#consent"));
+      check("Keine Fehler (Hausordnung)", p.errors.length === 0, p.errors);
+      await ctx.close();
+    }
+
     console.log("--- Foto: Kamera oder Galerie");
     {
       const ctx = await newContext(browser, { backend: fakeBackend({}), preset: "resident" });

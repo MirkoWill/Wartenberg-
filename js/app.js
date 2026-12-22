@@ -229,7 +229,7 @@
      ====================================================================== */
 
   const DEFAULT_VIEW = "notfall";
-  const LEGAL_VIEWS = ["impressum", "datenschutz"]; // immer erreichbar, auch ohne Zustimmung
+  const LEGAL_VIEWS = ["impressum", "datenschutz", "hausordnung"]; // immer erreichbar, auch ohne Zustimmung und PIN (Aushang: QR-Code zur Hausordnung)
   const viewEnterHooks = {};
   const viewLeaveHooks = {};
   let currentView = null;
